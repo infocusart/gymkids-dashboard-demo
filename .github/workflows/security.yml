@@ -18,8 +18,17 @@ jobs:
           curl --fail --silent --show-error --location https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 --output "$RUNNER_TEMP/osv-scanner"
           printf '%s  %s\n' fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 "$RUNNER_TEMP/osv-scanner" | sha256sum --check
           chmod +x "$RUNNER_TEMP/osv-scanner"
+      - name: Test OSV finding review
+        run: python3 -m unittest discover -s tools -p test_review_osv_findings.py
       - name: Check the lockfile against OSV
-        run: '"$RUNNER_TEMP/osv-scanner" scan source --lockfile=pnpm-lock.yaml --format=json --output-file="$RUNNER_TEMP/osv.json"'
+        run: |
+          status=0
+          "$RUNNER_TEMP/osv-scanner" scan source --lockfile=pnpm-lock.yaml --format=json --output-file="$RUNNER_TEMP/osv.json" || status=$?
+          case "$status" in
+            0) exit 0 ;;
+            1) python3 tools/review_osv_findings.py "$RUNNER_TEMP/osv.json" ;;
+            *) exit "$status" ;;
+          esac
 
   semgrep:
     runs-on: ubuntu-latest
